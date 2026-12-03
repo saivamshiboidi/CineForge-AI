@@ -8,6 +8,7 @@ import { SceneObject } from '@/types/sceneGraph';
 import { useStudioStore } from '@/store/useStudioStore';
 import { evaluateObjectTransformAt } from '@/engine/evaluator';
 import StylizedAsset from './StylizedAssets';
+import BlueprintMesh from './BlueprintMesh';
 
 interface Props {
   obj: SceneObject;
@@ -115,6 +116,8 @@ export default function SceneNodeMesh({ obj, isSelected, groundPlaneY = 0 }: Pro
       >
         {obj.assetType === 'user_glb' && clonedGlb ? (
           <primitive object={clonedGlb} />
+        ) : obj.assetType === 'ai_blueprint' && obj.blueprint ? (
+          <BlueprintMesh parts={obj.blueprint} />
         ) : obj.assetType === 'catalog_glb' ? (
           <StylizedAsset
             assetId={obj.assetRef}

@@ -13,6 +13,27 @@ export interface Vec3 {
   z: number;
 }
 
+export type BlueprintShape =
+  | 'box'
+  | 'sphere'
+  | 'cylinder'
+  | 'cone'
+  | 'torus'
+  | 'octahedron'
+  | 'capsule';
+
+export interface BlueprintPart {
+  shape: BlueprintShape;
+  position: Vec3;
+  rotation: Vec3;
+  scale: Vec3;
+  color: string;
+  metalness: number;
+  roughness: number;
+  emissive?: string;
+  emissiveIntensity?: number;
+}
+
 export interface CineForgeProject {
   schemaVersion: '1.0';
   id: string;
@@ -82,7 +103,8 @@ export interface SceneObject {
   id: string;
   name: string;
   parentId: string | null;
-  assetType: 'primitive' | 'catalog_glb' | 'user_glb';
+  assetType: 'primitive' | 'catalog_glb' | 'user_glb' | 'ai_blueprint';
+  blueprint?: BlueprintPart[];
   assetRef: string; // PrimitiveKind or blob URL / catalog ref
   visible: boolean;
   transform: {

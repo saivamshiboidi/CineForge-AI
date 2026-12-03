@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { temporal } from 'zundo';
 import {
   AspectRatio,
+  BlueprintPart,
   CameraRigType,
   CineForgeProject,
   createDefaultShot,
@@ -71,6 +72,7 @@ interface StudioState {
   setIsDraggingGizmo: (dragging: boolean) => void;
   addPrimitive: (kind: PrimitiveKind) => void;
   addCatalogAsset: (assetId: string, label: string, color: string, defaultY: number) => void;
+  addBlueprintAsset: (name: string, blueprint: BlueprintPart[]) => void;
   addUserGlb: (file: File) => void;
   updateObject: (objectId: string, updater: (obj: SceneObject) => SceneObject) => void;
   updateObjectTransform: (
@@ -457,6 +459,40 @@ export const useStudioStore = create<StudioState>()(
               emissiveIntensity: 0.25,
             },
             animation: { preset: 'none', speed: 1, keyframeOverrides: [] },
+            physics: { enabled: false, bodyType: 'dynamic', mass: 1, restitution: 0.3 },
+          };
+          return {
+            ...mutateActiveShot(state, (shot) => ({
+              ...shot,
+              objects: [...shot.objects, newObj],
+            })),
+            selectedObjectId: newObj.id,
+          };
+        }),
+
+      addBlueprintAsset: (name, blueprint) =>
+        set((state) => {
+          const newObj: SceneObject = {
+            id: createId('ai3d'),
+            name,
+            parentId: null,
+            assetType: 'ai_blueprint',
+            assetRef: 'ai_generated',
+            blueprint,
+            visible: true,
+            transform: {
+              position: { x: 0, y: 0.2, z: 0 },
+              rotation: { x: 0, y: 0, z: 0 },
+              scale: { x: 1, y: 1, z: 1 },
+            },
+            material: {
+              color: '#38bdf8',
+              metalness: 0.6,
+              roughness: 0.3,
+              emissive: '#000000',
+              emissiveIntensity: 0,
+            },
+            animation: { preset: 'turntable', speed: 0.6, keyframeOverrides: [] },
             physics: { enabled: false, bodyType: 'dynamic', mass: 1, restitution: 0.3 },
           };
           return {

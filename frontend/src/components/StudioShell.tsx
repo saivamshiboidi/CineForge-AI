@@ -28,6 +28,7 @@ import StudioViewport from './viewport/StudioViewport';
 import TimelineBar from './timeline/TimelineBar';
 import AiDirectorModal from './panels/AiDirectorModal';
 import AuthCloudModal from './panels/AuthCloudModal';
+import AssetGenModal from './panels/AssetGenModal';
 
 export default function StudioShell() {
   const project = useStudioStore((s) => s.project);
@@ -58,6 +59,7 @@ export default function StudioShell() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [assetModalOpen, setAssetModalOpen] = useState(false);
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
 
   const [editPrompt, setEditPrompt] = useState('');
@@ -202,7 +204,7 @@ export default function StudioShell() {
             <Sparkles className="h-4 w-4 text-blue-400" />
             <span>CineForge AI</span>
             <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
-              v1.2
+              v2.0
             </span>
           </div>
 
@@ -228,6 +230,14 @@ export default function StudioShell() {
             className="flex items-center gap-1.5 rounded bg-gradient-to-r from-blue-600 to-purple-600 px-2.5 py-1.5 font-medium text-white hover:from-blue-500 hover:to-purple-500"
           >
             <Wand2 className="h-3.5 w-3.5" /> AI Director
+          </button>
+
+          <button
+            onClick={() => setAssetModalOpen(true)}
+            className="flex items-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1.5 font-medium text-cyan-200 hover:bg-cyan-500/25"
+            title="Generate custom 3D models from text or an image"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Text/Img → 3D
           </button>
         </div>
 
@@ -388,6 +398,7 @@ export default function StudioShell() {
 
       {/* Modals */}
       <AiDirectorModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} userId={user?.id} />
+      <AssetGenModal open={assetModalOpen} onClose={() => setAssetModalOpen(false)} userId={user?.id} />
       <AuthCloudModal
         open={cloudModalOpen}
         onClose={() => setCloudModalOpen(false)}
