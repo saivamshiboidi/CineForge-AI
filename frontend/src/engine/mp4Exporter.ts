@@ -3,12 +3,13 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { CineForgeProject } from '@/types/sceneGraph';
 import { evaluateScreenVfxAt } from './evaluator';
+import { renderProjectAudioMix } from './audioEngine';
 
 export interface ExportCallbacks {
   setActiveShotAndTime: (shotId: string, timeSec: number) => void;
   getWebGLCanvas: () => HTMLCanvasElement | null;
   getVideoElement: () => HTMLVideoElement | null;
-  onProgress: (info: { shotIndex: number; totalShots: number; frame: number; totalFrames: number }) => void;
+  onProgress: (info: { shotIndex: number; totalShots: number; frame: number; totalFrames: number; note?: string }) => void;
 }
 
 function getExportDimensions(aspectRatio: CineForgeProject['aspectRatio']): { width: number; height: number } {
@@ -30,13 +31,13 @@ async function seekVideoExact(video: HTMLVideoElement, targetSec: number): Promi
     };
     video.addEventListener('seeked', onSeeked, { once: true });
     video.currentTime = Math.max(0, Math.min(video.duration || targetSec, targetSec));
-    setTimeout(resolve, 120); // Safety timeout
+    setTimeout(resolve, 120);
   });
 }
 
 /**
- * Deterministic frame-by-frame client-side MP4 exporter using WebCodecs + mp4-muxer.
- * Stitches all shots in the story into one crisp MP4 at ₹0 server cost.
+ * Deterministic frame-by-frame client-side MP4 exporter using WebCodecs (H.264 + AAC) + mp4-muxer.
+ * Stitches all shots, Video Backplates, 3D + VFX, Script Subtitles, Music & Voiceover into one MP4 at ₹0.
  */
 export async function exportStoryToMp4(
   project: CineForgeProject,
@@ -51,6 +52,33 @@ export async function exportStoryToMp4(
 
   const fps = project.fps || 30;
   const { width, height } = getExportDimensions(project.aspectRatio);
+  const sampleRate = 48000;
+
+  // Step 1: Pre-mix Background Music + Per-Shot Voiceover via OfflineAudioContext
+  callbacks.onProgress({
+    shotIndex: 1,
+    totalShots: project.shots.length,
+    frame: 0,
+    totalFrames: 1,
+    note: 'Mixing voiceover & music tracks...',
+  });
+
+  let mixedAudio: AudioBuffer | null = null;
+  let canEncodeAudio = false;
+  try {
+    mixedAudio = await renderProjectAudioMix(project, sampleRate);
+    if (mixedAudio && typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {
+      const support = await AudioEncoder.isConfigSupported({
+        codec: 'mp4a.40.2',
+        numberOfChannels: 2,
+        sampleRate,
+        bitrate: 128_000,
+      });
+      canEncodeAudio = Boolean(support.supported);
+    }
+  } catch {
+    canEncodeAudio = false;
+  }
 
   const compCanvas = document.createElement('canvas');
   compCanvas.width = width;
@@ -65,15 +93,24 @@ export async function exportStoryToMp4(
       width,
       height,
     },
+    ...(canEncodeAudio
+      ? {
+          audio: {
+            codec: 'aac',
+            numberOfChannels: 2,
+            sampleRate,
+          },
+        }
+      : {}),
     fastStart: 'in-memory',
   });
 
-  const encoder = new VideoEncoder({
+  const videoEncoder = new VideoEncoder({
     output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
     error: (err) => console.error('VideoEncoder error:', err),
   });
 
-  encoder.configure({
+  videoEncoder.configure({
     codec: 'avc1.640028',
     width,
     height,
@@ -81,6 +118,46 @@ export async function exportStoryToMp4(
     framerate: fps,
   });
 
+  // Step 2: Encode Audio Track (AAC) if available
+  if (canEncodeAudio && mixedAudio) {
+    const audioEncoder = new AudioEncoder({
+      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+      error: (err) => console.error('AudioEncoder error:', err),
+    });
+    audioEncoder.configure({
+      codec: 'mp4a.40.2',
+      numberOfChannels: 2,
+      sampleRate,
+      bitrate: 128_000,
+    });
+
+    const left = mixedAudio.getChannelData(0);
+    const right = mixedAudio.numberOfChannels > 1 ? mixedAudio.getChannelData(1) : left;
+    const chunkSize = 1024;
+
+    for (let offset = 0; offset < mixedAudio.length; offset += chunkSize) {
+      const frames = Math.min(chunkSize, mixedAudio.length - offset);
+      const planar = new Float32Array(frames * 2);
+      planar.set(left.subarray(offset, offset + frames), 0);
+      planar.set(right.subarray(offset, offset + frames), frames);
+
+      const audioData = new AudioData({
+        format: 'f32-planar',
+        sampleRate,
+        numberOfFrames: frames,
+        numberOfChannels: 2,
+        timestamp: Math.round((offset / sampleRate) * 1_000_000),
+        data: planar,
+      });
+      audioEncoder.encode(audioData);
+      audioData.close();
+    }
+
+    await audioEncoder.flush();
+    audioEncoder.close();
+  }
+
+  // Step 3: Encode Video Frames deterministically across all shots
   let globalFrameIndex = 0;
 
   for (let sIdx = 0; sIdx < project.shots.length; sIdx++) {
@@ -95,7 +172,6 @@ export async function exportStoryToMp4(
       const webglCanvas = callbacks.getWebGLCanvas();
       const videoEl = callbacks.getVideoElement();
 
-      // 1. Background or synced Video Backplate
       ctx.save();
       ctx.clearRect(0, 0, width, height);
       if (shot.videoBackplate?.objectUrl && videoEl && videoEl.readyState >= 2) {
@@ -106,7 +182,6 @@ export async function exportStoryToMp4(
         ctx.fillRect(0, 0, width, height);
       }
 
-      // 2. Composite 3D WebGL Canvas + 3D VFX (Shockwave/Sparks)
       const screenVfx = evaluateScreenVfxAt(shot.vfxTriggers || [], t);
       if (webglCanvas) {
         if (screenVfx.bloom > 0.05) {
@@ -115,7 +190,6 @@ export async function exportStoryToMp4(
         ctx.drawImage(webglCanvas, 0, 0, width, height);
         ctx.filter = 'none';
 
-        // 3. Screen-space Chromatic Aberration & Glitch VFX
         if (screenVfx.chromatic > 0.05) {
           const shift = Math.round(screenVfx.chromatic * 14);
           ctx.globalAlpha = 0.28 * screenVfx.chromatic;
@@ -127,9 +201,8 @@ export async function exportStoryToMp4(
         }
 
         if (screenVfx.glitch > 0.05) {
-          const slices = 6;
-          for (let k = 0; k < slices; k++) {
-            const sy = Math.floor(((k * 137 + f * 29) % 100) / 100 * height);
+          for (let k = 0; k < 6; k++) {
+            const sy = Math.floor((((k * 137 + f * 29) % 100) / 100) * height);
             const sh = Math.max(8, Math.floor(height * 0.04));
             const dx = Math.round(Math.sin(f * 3.1 + k * 7) * 32 * screenVfx.glitch);
             ctx.drawImage(compCanvas, 0, sy, width, sh, dx, sy, width, sh);
@@ -141,7 +214,6 @@ export async function exportStoryToMp4(
         }
       }
 
-      // 4. Burn in Workflow #2 Script Subtitles if active
       const sub = shot.scriptBeat?.subtitle;
       if (sub && sub.text.trim() && t >= sub.startSec && t <= sub.endSec) {
         ctx.font = '600 28px Inter, system-ui, sans-serif';
@@ -156,10 +228,9 @@ export async function exportStoryToMp4(
       }
       ctx.restore();
 
-      // Encode frame
       const timestampUs = Math.round((globalFrameIndex / fps) * 1_000_000);
       const frame = new VideoFrame(compCanvas, { timestamp: timestampUs });
-      encoder.encode(frame, { keyFrame: globalFrameIndex % fps === 0 });
+      videoEncoder.encode(frame, { keyFrame: globalFrameIndex % fps === 0 });
       frame.close();
       globalFrameIndex++;
 
@@ -170,15 +241,14 @@ export async function exportStoryToMp4(
         totalFrames,
       });
 
-      // Keep UI responsive
       if (f % 10 === 0) {
-        await encoder.flush();
+        await videoEncoder.flush();
       }
     }
   }
 
-  await encoder.flush();
-  encoder.close();
+  await videoEncoder.flush();
+  videoEncoder.close();
   muxer.finalize();
 
   const { buffer } = muxer.target as ArrayBufferTarget;

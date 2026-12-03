@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SceneObject } from '@/types/sceneGraph';
 import { useStudioStore } from '@/store/useStudioStore';
 import { evaluateObjectTransformAt } from '@/engine/evaluator';
+import StylizedAsset from './StylizedAssets';
 
 interface Props {
   obj: SceneObject;
@@ -114,6 +115,13 @@ export default function SceneNodeMesh({ obj, isSelected, groundPlaneY = 0 }: Pro
       >
         {obj.assetType === 'user_glb' && clonedGlb ? (
           <primitive object={clonedGlb} />
+        ) : obj.assetType === 'catalog_glb' ? (
+          <StylizedAsset
+            assetId={obj.assetRef}
+            accentColor={obj.material.color}
+            metalness={obj.material.metalness}
+            roughness={obj.material.roughness}
+          />
         ) : (
           <mesh castShadow receiveShadow>
             <PrimitiveGeometry kind={obj.assetRef} />

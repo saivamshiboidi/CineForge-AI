@@ -5,6 +5,7 @@ export type VfxType = 'bloom' | 'glitch' | 'chromatic_aberration' | 'shockwave' 
 export type HdriPreset = 'studio' | 'cyberpunk_night' | 'sunset' | 'warehouse' | 'none';
 export type PrimitiveKind = 'box' | 'sphere' | 'cylinder' | 'torus' | 'cone' | 'plane';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
+export type MusicPreset = 'none' | 'cyberpunk_pulse' | 'epic_fantasy' | 'suspense_drone';
 
 export interface Vec3 {
   x: number;
@@ -22,6 +23,13 @@ export interface CineForgeProject {
   fps: 30 | 60;
   storyText: string;
   scriptText?: string;
+  audio?: {
+    musicPreset: MusicPreset;
+    musicFileName?: string;
+    musicObjectUrl?: string;
+    musicVolume: number; // 0..1
+    voiceVolume: number; // 0..1
+  };
   shots: ShotNode[];
   updatedAt: string;
 }
@@ -60,6 +68,11 @@ export interface ShotNode {
       position: Vec3;
       lookAt: Vec3;
     }>;
+  };
+  voiceover?: {
+    fileName: string;
+    objectUrl?: string;
+    startOffsetSec: number;
   };
   objects: SceneObject[];
   vfxTriggers: VfxTrigger[];
@@ -217,6 +230,11 @@ export function createInitialProject(): CineForgeProject {
     aspectRatio: '16:9',
     fps: 30,
     storyText: '',
+    audio: {
+      musicPreset: 'cyberpunk_pulse',
+      musicVolume: 0.55,
+      voiceVolume: 0.95,
+    },
     shots: [createDefaultShot('Shot 1 — Opening')],
     updatedAt: new Date().toISOString(),
   };

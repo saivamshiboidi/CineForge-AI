@@ -10,6 +10,7 @@ import {
 } from '@/store/useStudioStore';
 import { CAMERA_RIG_OPTIONS } from '@/engine/cameraRigs';
 import { CameraRigType, HdriPreset, SceneObject, Vec3 } from '@/types/sceneGraph';
+import AudioSection from './AudioSection';
 
 function Vec3Row({
   label,
@@ -255,7 +256,7 @@ export default function InspectorPanel() {
               </div>
             )}
 
-            {selected.assetType === 'primitive' && (
+            {(selected.assetType === 'primitive' || selected.assetType === 'catalog_glb') && (
               <div className="space-y-2 border-t border-[#232a3b] pt-2.5">
                 <div className="text-[11px] font-semibold text-gray-300">PBR Material</div>
                 <div className="flex items-center justify-between">
@@ -414,6 +415,9 @@ export default function InspectorPanel() {
           </div>
         </div>
       )}
+
+      {/* v1.2: Audio & Voiceover Track Mixer */}
+      <AudioSection />
 
       {/* Environment & Lighting */}
       <div className="p-3">

@@ -25,7 +25,7 @@ const AiShotSchema = z.object({
     .array(
       z.object({
         name: z.string(),
-        primitive: z.enum(['box', 'sphere', 'cylinder', 'torus', 'cone', 'plane']).default('box'),
+        asset: z.enum(['cyber_detective', 'fantasy_warrior', 'sci_fi_robot', 'mystic_traveler', 'hover_car', 'cyber_drone', 'ancient_portal', 'treasure_relic', 'cyber_street', 'ancient_temple', 'pine_forest', 'neon_arena', 'box', 'sphere', 'cylinder', 'torus', 'cone', 'plane']).default('cyber_detective'),
         position: z.object({ x: z.number(), y: z.number(), z: z.number() }),
         scale: z.object({ x: z.number(), y: z.number(), z: z.number() }).default({ x: 1, y: 1, z: 1 }),
         color: z.string().default('#38bdf8'),
@@ -89,12 +89,14 @@ function toProject(
         id: createId('obj'),
         name: o.name,
         parentId: null,
-        assetType: 'primitive' as const,
-        assetRef: o.primitive,
+        assetType: ['box', 'sphere', 'cylinder', 'torus', 'cone', 'plane'].includes(o.asset)
+          ? ('primitive' as const)
+          : ('catalog_glb' as const),
+        assetRef: o.asset,
         visible: true,
         transform: {
           position: o.position,
-          rotation: { x: o.primitive === 'plane' ? -Math.PI / 2 : 0, y: 0, z: 0 },
+          rotation: { x: o.asset === 'plane' ? -Math.PI / 2 : 0, y: 0, z: 0 },
           scale: o.scale,
         },
         material: {
@@ -111,7 +113,7 @@ function toProject(
         },
         physics: {
           enabled: o.physicsEnabled,
-          bodyType: o.primitive === 'plane' ? ('fixed' as const) : ('dynamic' as const),
+          bodyType: ['plane', 'cyber_street', 'ancient_temple', 'pine_forest', 'neon_arena'].includes(o.asset) ? ('fixed' as const) : ('dynamic' as const),
           mass: 1,
           restitution: 0.5,
         },
@@ -164,8 +166,9 @@ function buildOfflineFallback(
         keyLightColor: '#60a5fa',
         cameraRig: 'crane_up',
         objects: [
-          { name: 'Hero Subject', primitive: 'torus', position: { x: 0, y: 1.5, z: 0 }, scale: { x: 1.1, y: 1.1, z: 1.1 }, color: '#38bdf8', metalness: 0.85, roughness: 0.2, animation: 'float', physicsEnabled: false },
-          { name: 'Stage Floor', primitive: 'plane', position: { x: 0, y: 0, z: 0 }, scale: { x: 16, y: 16, z: 1 }, color: '#171c28', metalness: 0.3, roughness: 0.6, animation: 'none', physicsEnabled: false },
+          { name: 'Cyberpunk Street', asset: 'cyber_street', position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color: '#38bdf8', metalness: 0.6, roughness: 0.3, animation: 'none', physicsEnabled: false },
+          { name: 'Cyber Detective', asset: 'cyber_detective', position: { x: 0, y: 0, z: 1.2 }, scale: { x: 1, y: 1, z: 1 }, color: '#38bdf8', metalness: 0.5, roughness: 0.4, animation: 'none', physicsEnabled: false },
+          { name: 'Hover Car', asset: 'hover_car', position: { x: -2.4, y: 0.7, z: -2.5 }, scale: { x: 0.9, y: 0.9, z: 0.9 }, color: '#ec4899', metalness: 0.8, roughness: 0.2, animation: 'float', physicsEnabled: false },
         ],
         vfx: [{ type: 'bloom', startSec: 1.0, durationSec: 2.0, color: '#38bdf8' }],
       },
@@ -180,9 +183,9 @@ function buildOfflineFallback(
         keyLightColor: '#fb923c',
         cameraRig: 'dolly_zoom',
         objects: [
-          { name: 'Energy Core', primitive: 'sphere', position: { x: 0, y: 2.2, z: 0 }, scale: { x: 1.0, y: 1.0, z: 1.0 }, color: '#f97316', metalness: 0.7, roughness: 0.2, animation: 'turntable', physicsEnabled: true },
-          { name: 'Pillar Left', primitive: 'cylinder', position: { x: -2.4, y: 1.2, z: -1 }, scale: { x: 0.8, y: 1.8, z: 0.8 }, color: '#334155', metalness: 0.4, roughness: 0.5, animation: 'none', physicsEnabled: false },
-          { name: 'Stage Floor', primitive: 'plane', position: { x: 0, y: 0, z: 0 }, scale: { x: 16, y: 16, z: 1 }, color: '#1b1521', metalness: 0.3, roughness: 0.6, animation: 'none', physicsEnabled: false },
+          { name: 'Ancient Temple', asset: 'ancient_temple', position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color: '#fb923c', metalness: 0.4, roughness: 0.7, animation: 'none', physicsEnabled: false },
+          { name: 'Fantasy Warrior', asset: 'fantasy_warrior', position: { x: -1.4, y: 0.3, z: 1.2 }, scale: { x: 1, y: 1, z: 1 }, color: '#f59e0b', metalness: 0.8, roughness: 0.25, animation: 'none', physicsEnabled: false },
+          { name: 'Cyber Drone', asset: 'cyber_drone', position: { x: 1.8, y: 2.4, z: -0.6 }, scale: { x: 1, y: 1, z: 1 }, color: '#ef4444', metalness: 0.8, roughness: 0.2, animation: 'float', physicsEnabled: false },
         ],
         vfx: [
           { type: 'shockwave', startSec: 1.8, durationSec: 1.5, color: '#fb923c' },
@@ -200,8 +203,9 @@ function buildOfflineFallback(
         keyLightColor: '#a855f7',
         cameraRig: 'orbit',
         objects: [
-          { name: 'Awakened Relic', primitive: 'cone', position: { x: 0, y: 1.4, z: 0 }, scale: { x: 1.2, y: 1.4, z: 1.2 }, color: '#a855f7', metalness: 0.9, roughness: 0.15, animation: 'bounce_in', physicsEnabled: false },
-          { name: 'Stage Floor', primitive: 'plane', position: { x: 0, y: 0, z: 0 }, scale: { x: 16, y: 16, z: 1 }, color: '#111827', metalness: 0.4, roughness: 0.5, animation: 'none', physicsEnabled: false },
+          { name: 'Neon Arena', asset: 'neon_arena', position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color: '#a855f7', metalness: 0.7, roughness: 0.25, animation: 'none', physicsEnabled: false },
+          { name: 'Ancient Portal', asset: 'ancient_portal', position: { x: 0, y: 0.2, z: -2.4 }, scale: { x: 1, y: 1, z: 1 }, color: '#38bdf8', metalness: 0.5, roughness: 0.4, animation: 'none', physicsEnabled: false },
+          { name: 'Arcane Relic', asset: 'treasure_relic', position: { x: 0, y: 0.2, z: 0.8 }, scale: { x: 1, y: 1, z: 1 }, color: '#fbbf24', metalness: 0.9, roughness: 0.15, animation: 'turntable', physicsEnabled: false },
         ],
         vfx: [
           { type: 'sparks', startSec: 1.0, durationSec: 2.0, color: '#fbbf24' },
@@ -241,7 +245,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const systemPrompt = `You are CineForge AI's Film Director. Convert the user's input into a 3 to 4 shot 3D scene JSON plan.
+    const systemPrompt = `You are CineForge AI's Film Director. Convert the user's input into a 3 to 4 shot 3D scene JSON plan. Always prefer rich stylized 3D assets (cyber_detective, fantasy_warrior, sci_fi_robot, mystic_traveler, hover_car, cyber_drone, ancient_portal, treasure_relic, cyber_street, ancient_temple, pine_forest, neon_arena) over basic primitives!
 Workflow mode: ${workflow}.
 - If workflow is "story": invent 3-4 cinematic shots telling the story.
 - If workflow is "script": strictly preserve the script's scene headings, beat order, and dialogue/subtitle cues.
@@ -261,7 +265,7 @@ Return ONLY valid JSON matching:
       "keyLightColor": "#60a5fa",
       "cameraRig": "orbit" | "dolly_zoom" | "whip_pan" | "crane_up" | "handheld" | "static",
       "objects": [
-        { "name": "...", "primitive": "box"|"sphere"|"cylinder"|"torus"|"cone"|"plane", "position": {"x":0,"y":1.2,"z":0}, "scale":{"x":1,"y":1,"z":1}, "color":"#38bdf8", "metalness":0.6, "roughness":0.3, "animation":"none"|"turntable"|"float"|"bounce_in"|"slide_in"|"explode", "physicsEnabled": false }
+        { "name": "...", "asset": "cyber_detective"|"fantasy_warrior"|"sci_fi_robot"|"mystic_traveler"|"hover_car"|"cyber_drone"|"ancient_portal"|"treasure_relic"|"cyber_street"|"ancient_temple"|"pine_forest"|"neon_arena"|"box"|"sphere"|"cylinder"|"torus"|"cone"|"plane", "position": {"x":0,"y":1.2,"z":0}, "scale":{"x":1,"y":1,"z":1}, "color":"#38bdf8", "metalness":0.6, "roughness":0.3, "animation":"none"|"turntable"|"float"|"bounce_in"|"slide_in"|"explode", "physicsEnabled": false }
       ],
       "vfx": [
         { "type": "shockwave"|"sparks"|"bloom"|"glitch"|"chromatic_aberration", "startSec": 1.2, "durationSec": 1.4, "color": "#38bdf8" }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Box,
   Circle,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { getActiveShot, useStudioStore } from '@/store/useStudioStore';
 import { PrimitiveKind } from '@/types/sceneGraph';
+import { ASSET_CATALOG } from '@/components/viewport/StylizedAssets';
 
 const PRIMITIVES: Array<{ kind: PrimitiveKind; label: string; icon: React.ReactNode }> = [
   { kind: 'box', label: 'Box', icon: <Box className="h-3.5 w-3.5" /> },
@@ -28,6 +29,8 @@ const PRIMITIVES: Array<{ kind: PrimitiveKind; label: string; icon: React.ReactN
   { kind: 'plane', label: 'Floor', icon: <Square className="h-3.5 w-3.5" /> },
 ];
 
+type LibraryTab = 'character' | 'prop' | 'environment' | 'shapes';
+
 export default function SceneOutliner() {
   const project = useStudioStore((s) => s.project);
   const activeShot = useStudioStore(getActiveShot);
@@ -37,13 +40,17 @@ export default function SceneOutliner() {
   const deleteShot = useStudioStore((s) => s.deleteShot);
   const selectObject = useStudioStore((s) => s.selectObject);
   const addPrimitive = useStudioStore((s) => s.addPrimitive);
+  const addCatalogAsset = useStudioStore((s) => s.addCatalogAsset);
   const addUserGlb = useStudioStore((s) => s.addUserGlb);
   const toggleObjectVisibility = useStudioStore((s) => s.toggleObjectVisibility);
   const deleteObject = useStudioStore((s) => s.deleteObject);
   const setVideoBackplate = useStudioStore((s) => s.setVideoBackplate);
 
+  const [tab, setTab] = useState<LibraryTab>('character');
   const glbInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+
+  const filteredCatalog = ASSET_CATALOG.filter((a) => a.category === tab);
 
   return (
     <aside className="flex w-64 flex-col border-r border-[#232a3b] bg-[#12161f] text-xs">
@@ -61,7 +68,7 @@ export default function SceneOutliner() {
             <Plus className="h-3 w-3" /> Add
           </button>
         </div>
-        <div className="max-h-32 space-y-1 overflow-y-auto">
+        <div className="max-h-28 space-y-1 overflow-y-auto">
           {project.shots.map((shot) => {
             const active = shot.id === activeShot.id;
             return (
@@ -93,21 +100,64 @@ export default function SceneOutliner() {
         </div>
       </div>
 
-      {/* Add 3D Assets & Video Backplate */}
+      {/* Stylized 3D Asset Library (v1.1) */}
       <div className="border-b border-[#232a3b] p-3">
-        <div className="mb-2 font-semibold uppercase tracking-wider text-gray-400">Add to Scene</div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {PRIMITIVES.map((p) => (
+        <div className="mb-2 font-semibold uppercase tracking-wider text-gray-400">
+          3D Asset Library
+        </div>
+        <div className="mb-2 grid grid-cols-4 gap-1 rounded bg-[#0b0d12] p-0.5 text-[10px]">
+          {(
+            [
+              { id: 'character', label: 'Chars' },
+              { id: 'prop', label: 'Props' },
+              { id: 'environment', label: 'Worlds' },
+              { id: 'shapes', label: 'Shapes' },
+            ] as const
+          ).map((t) => (
             <button
-              key={p.kind}
-              onClick={() => addPrimitive(p.kind)}
-              className="flex flex-col items-center gap-1 rounded border border-[#232a3b] bg-[#181d29] py-2 text-[11px] text-gray-300 hover:border-blue-500/50 hover:text-white"
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded py-1 font-medium ${
+                tab === t.id ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'
+              }`}
             >
-              {p.icon}
-              {p.label}
+              {t.label}
             </button>
           ))}
         </div>
+
+        {tab === 'shapes' ? (
+          <div className="grid grid-cols-3 gap-1.5">
+            {PRIMITIVES.map((p) => (
+              <button
+                key={p.kind}
+                onClick={() => addPrimitive(p.kind)}
+                className="flex flex-col items-center gap-1 rounded border border-[#232a3b] bg-[#181d29] py-2 text-[10px] text-gray-300 hover:border-blue-500/50 hover:text-white"
+              >
+                {p.icon}
+                {p.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5">
+            {filteredCatalog.map((asset) => (
+              <button
+                key={asset.id}
+                onClick={() =>
+                  addCatalogAsset(asset.id, asset.label, asset.defaultColor, asset.defaultY)
+                }
+                className="flex items-center gap-1.5 rounded border border-[#232a3b] bg-[#181d29] px-2 py-2 text-left text-[11px] text-gray-200 hover:border-blue-500/50 hover:bg-[#1f2636]"
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: asset.defaultColor }}
+                />
+                <span className="truncate">{asset.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="mt-2.5 flex flex-col gap-1.5">
           <input
@@ -125,7 +175,7 @@ export default function SceneOutliner() {
             onClick={() => glbInputRef.current?.click()}
             className="flex w-full items-center justify-center gap-1.5 rounded border border-dashed border-blue-500/40 bg-blue-500/10 py-1.5 text-blue-300 hover:bg-blue-500/20"
           >
-            <Upload className="h-3.5 w-3.5" /> Import .GLB 3D Model
+            <Upload className="h-3.5 w-3.5" /> Import Custom .GLB
           </button>
 
           <input

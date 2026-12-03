@@ -10,6 +10,7 @@ import {
   createId,
   createInitialProject,
   HdriPreset,
+  MusicPreset,
   PrimitiveKind,
   SceneObject,
   ShotNode,
@@ -69,6 +70,7 @@ interface StudioState {
   setTransformMode: (mode: TransformMode) => void;
   setIsDraggingGizmo: (dragging: boolean) => void;
   addPrimitive: (kind: PrimitiveKind) => void;
+  addCatalogAsset: (assetId: string, label: string, color: string, defaultY: number) => void;
   addUserGlb: (file: File) => void;
   updateObject: (objectId: string, updater: (obj: SceneObject) => SceneObject) => void;
   updateObjectTransform: (
@@ -84,6 +86,11 @@ interface StudioState {
   // Week 3: Live VFX Triggers
   fireVfxAtCurrentTime: (type: VfxType, color?: string, durationSec?: number) => void;
   deleteVfxTrigger: (triggerId: string) => void;
+
+  // v1.2: Voiceover Narration & Background Music
+  updateProjectAudio: (patch: Partial<NonNullable<CineForgeProject['audio']>>) => void;
+  setProjectMusicFile: (file: File | null) => void;
+  setActiveShotVoiceover: (file: File | Blob | null, fileName?: string) => void;
 }
 
 function loadSavedProject(): CineForgeProject {
@@ -428,6 +435,39 @@ export const useStudioStore = create<StudioState>()(
           };
         }),
 
+      addCatalogAsset: (assetId, label, color, defaultY) =>
+        set((state) => {
+          const newObj: SceneObject = {
+            id: createId('cat'),
+            name: label,
+            parentId: null,
+            assetType: 'catalog_glb',
+            assetRef: assetId,
+            visible: true,
+            transform: {
+              position: { x: 0, y: defaultY, z: 0 },
+              rotation: { x: 0, y: 0, z: 0 },
+              scale: { x: 1, y: 1, z: 1 },
+            },
+            material: {
+              color,
+              metalness: 0.65,
+              roughness: 0.3,
+              emissive: color,
+              emissiveIntensity: 0.25,
+            },
+            animation: { preset: 'none', speed: 1, keyframeOverrides: [] },
+            physics: { enabled: false, bodyType: 'dynamic', mass: 1, restitution: 0.3 },
+          };
+          return {
+            ...mutateActiveShot(state, (shot) => ({
+              ...shot,
+              objects: [...shot.objects, newObj],
+            })),
+            selectedObjectId: newObj.id,
+          };
+        }),
+
       addUserGlb: (file) =>
         set((state) => {
           const blobUrl = URL.createObjectURL(file);
@@ -607,6 +647,56 @@ export const useStudioStore = create<StudioState>()(
             ...s,
             vfxTriggers: s.vfxTriggers.filter((v) => v.id !== triggerId),
           }))
+        ),
+
+      updateProjectAudio: (patch) =>
+        set((state) => {
+          const current = state.project.audio ?? {
+            musicPreset: 'cyberpunk_pulse' as MusicPreset,
+            musicVolume: 0.55,
+            voiceVolume: 0.95,
+          };
+          const project: CineForgeProject = {
+            ...state.project,
+            audio: { ...current, ...patch },
+            updatedAt: new Date().toISOString(),
+          };
+          persistProject(project);
+          return { project };
+        }),
+
+      setProjectMusicFile: (file) =>
+        set((state) => {
+          const current = state.project.audio ?? {
+            musicPreset: 'cyberpunk_pulse' as MusicPreset,
+            musicVolume: 0.55,
+            voiceVolume: 0.95,
+          };
+          const project: CineForgeProject = {
+            ...state.project,
+            audio: file
+              ? { ...current, musicFileName: file.name, musicObjectUrl: URL.createObjectURL(file) }
+              : { ...current, musicFileName: undefined, musicObjectUrl: undefined },
+            updatedAt: new Date().toISOString(),
+          };
+          persistProject(project);
+          return { project };
+        }),
+
+      setActiveShotVoiceover: (file, fileName) =>
+        set((state) =>
+          mutateActiveShot(state, (shot) => {
+            if (!file) return { ...shot, voiceover: undefined };
+            const name = fileName || (file instanceof File ? file.name : 'recorded-voiceover.webm');
+            return {
+              ...shot,
+              voiceover: {
+                fileName: name,
+                objectUrl: URL.createObjectURL(file),
+                startOffsetSec: 0,
+              },
+            };
+          })
         ),
     }),
     {

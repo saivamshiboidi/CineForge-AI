@@ -183,9 +183,9 @@ export default function StudioShell() {
       },
       getWebGLCanvas: () => window.__cineforgeWebGLCanvas ?? null,
       getVideoElement: () => window.__cineforgeVideoEl ?? null,
-      onProgress: ({ shotIndex, totalShots, frame, totalFrames }) => {
+      onProgress: ({ shotIndex, totalShots, frame, totalFrames, note }) => {
         setExportStatus(
-          `Rendering Shot ${shotIndex}/${totalShots} — Frame ${frame}/${totalFrames}`
+          note || `Rendering Shot ${shotIndex}/${totalShots} — Frame ${frame}/${totalFrames}`
         );
       },
     });
@@ -202,7 +202,7 @@ export default function StudioShell() {
             <Sparkles className="h-4 w-4 text-blue-400" />
             <span>CineForge AI</span>
             <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">
-              v1.0
+              v1.2
             </span>
           </div>
 

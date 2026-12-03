@@ -121,7 +121,3 @@ export default function VfxLayer({ triggers, currentTime }: Props) {
     </group>
   );
 }
-
-
-
-
